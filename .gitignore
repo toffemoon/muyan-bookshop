@@ -1,0 +1,11 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# Blender 备份文件
+*.blend1
+*.blend2
+
+# 系统
+.DS_Store
+Thumbs.db

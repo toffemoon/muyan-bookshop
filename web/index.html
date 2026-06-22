@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>沐言书坊 · 3D 动线验证</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #14100c;
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+    }
+    #app canvas { display: block; touch-action: none; cursor: grab; }
+    #app canvas.hotspot { cursor: pointer; }
+    #app canvas.dragging { cursor: grabbing; }
+
+    #brand {
+      position: fixed;
+      left: 24px;
+      top: 20px;
+      color: #fff7e6;
+      pointer-events: none;
+      text-shadow: 0 2px 12px rgba(0,0,0,.6);
+    }
+    #brand b { font-size: 24px; letter-spacing: .1em; display: block; }
+    #brand span { font-size: 11px; opacity: .7; }
+
+    #caption {
+      position: fixed;
+      left: 0; right: 0; bottom: 4vh;
+      text-align: center;
+      color: #d9b36c;
+      font-size: 13px;
+      letter-spacing: 2px;
+      pointer-events: none;
+      text-shadow: 0 0 10px rgba(0,0,0,.8);
+    }
+
+    #panel {
+      position: fixed;
+      right: 24px; top: 80px; bottom: 90px;
+      width: min(360px, calc(100vw - 48px));
+      background: rgba(255, 253, 248, .95);
+      color: #221b14;
+      border: 1px solid rgba(143,104,50,.35);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 20px 80px rgba(0,0,0,.35);
+      display: none;
+      overflow: auto;
+    }
+    #panel.open { display: block; }
+    #panel h2 { margin: 0 0 6px; font-size: 18px; }
+    #panel p { font-size: 13px; opacity: .75; line-height: 1.6; }
+    #panel button.entry {
+      display: block; width: 100%;
+      margin: 8px 0; padding: 10px 14px;
+      border: 1px solid rgba(143,104,50,.3);
+      border-radius: 10px;
+      background: #fff;
+      text-align: left; font-size: 14px;
+      cursor: pointer;
+    }
+    #panel button.entry:hover { background: #f7efdf; }
+    #panel-close {
+      float: right;
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(50,40,30,.2);
+      background: #fffaf0;
+      cursor: pointer;
+    }
+    #loading {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; gap: 16px;
+      align-items: center; justify-content: center;
+      background: #14100c;
+      color: #d9b36c;
+      letter-spacing: 4px;
+      font-size: 13px;
+      z-index: 10;
+      transition: opacity .5s;
+    }
+    #loading .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #d9b36c;
+      animation: breathe 1.4s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: .25; transform: scale(.75); }
+      50%      { opacity: 1;   transform: scale(1); }
+    }
+
+    /* 打磨:边角压暗,把视线收向中心 */
+    #vignette {
+      position: fixed; inset: 0; z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(125% 95% at 50% 44%, transparent 50%, rgba(8,5,3,.6) 100%);
+    }
+
+    /* 文字层压在 vignette 之上 */
+    #brand, #caption, #note { z-index: 3; }
+    #panel { z-index: 4; }
+
+    /* 打磨:载入完成后 UI 渐显上浮 */
+    #brand, #caption, #note {
+      opacity: 0; transform: translateY(8px);
+      transition: opacity 1s ease, transform 1s ease;
+    }
+    body.ready #brand,
+    body.ready #caption,
+    body.ready #note { opacity: 1; transform: none; }
+    body.ready #caption { transition-delay: .25s; }
+    body.ready #note    { transition-delay: .45s; }
+
+    /* 提示卡:说明这是产品的前端设想 */
+    #note {
+      position: fixed;
+      left: 24px; bottom: 4.5vh;
+      width: min(320px, calc(100vw - 48px));
+      color: #f3e8d2;
+      background: linear-gradient(180deg, rgba(28,21,15,.82), rgba(18,13,9,.88));
+      border: 1px solid rgba(217,179,108,.28);
+      border-radius: 14px;
+      padding: 14px 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+      font-size: 12.5px;
+      line-height: 1.7;
+    }
+    #note .eyebrow {
+      color: #d9b36c;
+      font-size: 10.5px;
+      letter-spacing: .22em;
+      margin-bottom: 6px;
+    }
+    #note .body { opacity: .82; }
+    #note a {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 10px;
+      color: #f0c97a;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(240,201,122,.4);
+      padding-bottom: 1px;
+      transition: color .2s, border-color .2s;
+    }
+    #note a:hover { color: #ffe1a6; border-color: rgba(255,225,166,.85); }
+    #note a .arrow { transition: transform .2s; }
+    #note a:hover .arrow { transform: translateX(3px); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="vignette"></div>
+  <div id="brand"><b>沐言书坊</b><span>Muyan Bookshop · 前端设想</span></div>
+  <div id="caption">拖动环视 · 点击物件走近 · Esc 回到全景</div>
+  <aside id="panel">
+    <button id="panel-close" aria-label="关闭面板">×</button>
+    <h2 id="panel-title"></h2>
+    <p id="panel-desc"></p>
+    <div id="panel-entries"></div>
+  </aside>
+  <aside id="note">
+    <div class="eyebrow">概念演示 · CONCEPT</div>
+    <div class="body">这是我参与的一个自主产品项目的前端设想。产品的核心功能与 v0.1 版本已上线运行。</div>
+    <a href="https://ai-interactive-story.onrender.com/" target="_blank" rel="noopener">查看线上版本 <span class="arrow">→</span></a>
+  </aside>
+  <div id="loading"><div class="dot"></div><div>沐言书坊 · 载入中</div></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
